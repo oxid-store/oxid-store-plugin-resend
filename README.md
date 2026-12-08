@@ -17,7 +17,8 @@ Precisa só do Docker:
 1. No Resend, verifique o domínio do remetente e crie uma chave de API com permissão de envio.
 2. No Admin, em `/admin/plugins`, envie `dist/resend.oxid`.
 3. Cole a chave de API (ela fica criptografada) e ative o plugin.
-4. Defina o e-mail e o nome do remetente em Configurações, na parte de e-mail, e use o envio de teste.
+4. Preencha o e-mail e o nome do remetente nas configurações do plugin (se ficarem vazios, vale o remetente das configurações de e-mail da loja).
+5. Abra a aba **Teste** do plugin, digite um e-mail seu e envie: ele usa as configurações salvas, mesmo com o plugin ainda inativo, e mostra o motivo se a chave ou o remetente estiverem errados.
 
 ## O que ele não faz
 

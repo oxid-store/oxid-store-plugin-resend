@@ -4,6 +4,8 @@ use serde_json::{json, Value};
 
 #[derive(Deserialize)]
 struct Config {
+    from_email: Option<String>,
+    from_name: Option<String>,
     api_key: Option<String>,
 }
 
@@ -26,6 +28,20 @@ struct Output {
 
 fn fail(reason: &str) -> FnResult<Json<Output>> {
     Ok(Json(Output { ok: false, error: Some(reason.to_string()) }))
+}
+
+/// The sender: the plugin's own settings win; the store's e-mail settings are the fallback.
+fn pick_sender(
+    own_email: Option<&str>,
+    own_name: Option<&str>,
+    store_email: Option<&str>,
+    store_name: Option<&str>,
+) -> Option<(String, Option<String>)> {
+    let clean = |v: Option<&str>| v.map(str::trim).filter(|s| !s.is_empty()).map(String::from);
+    if let Some(email) = clean(own_email).filter(|e| e.contains('@')) {
+        return Some((email, clean(own_name)));
+    }
+    clean(store_email).filter(|e| e.contains('@')).map(|e| (e, clean(store_name)))
 }
 
 /// `Name <address>`, with the characters that would break the header taken out.
@@ -57,12 +73,17 @@ pub fn send_email(Json(input): Json<Input>) -> FnResult<Json<Output>> {
     let Some(key) = input.config.api_key.as_deref().map(str::trim).filter(|k| !k.is_empty()) else {
         return fail("The Resend API key is not set.");
     };
-    let Some(from_email) = input.from_email.as_deref().filter(|e| e.contains('@')) else {
-        return fail("Set the sender e-mail in the store's e-mail settings.");
+    let Some((from_email, from_name)) = pick_sender(
+        input.config.from_email.as_deref(),
+        input.config.from_name.as_deref(),
+        input.from_email.as_deref(),
+        input.from_name.as_deref(),
+    ) else {
+        return fail("Set the sender e-mail in this plugin's settings or in the store's e-mail settings.");
     };
 
     let body = json!({
-        "from": sender(from_email, input.from_name.as_deref()),
+        "from": sender(&from_email, from_name.as_deref()),
         "to": [input.to],
         "subject": input.subject,
         "text": input.text,
@@ -85,6 +106,20 @@ pub fn send_email(Json(input): Json<Input>) -> FnResult<Json<Output>> {
 mod tests {
     use super::*;
 
+
+    #[test]
+    fn plugin_sender_wins_and_store_sender_is_the_fallback() {
+        assert_eq!(
+            pick_sender(Some("a@x.com"), Some("A"), Some("b@x.com"), Some("B")),
+            Some(("a@x.com".to_string(), Some("A".to_string())))
+        );
+        assert_eq!(
+            pick_sender(Some("  "), None, Some("b@x.com"), Some("B")),
+            Some(("b@x.com".to_string(), Some("B".to_string())))
+        );
+        assert_eq!(pick_sender(None, None, None, None), None);
+        assert_eq!(pick_sender(Some("nope"), None, Some("also nope"), None), None);
+    }
     #[test]
     fn sender_is_safe_in_a_header() {
         assert_eq!(sender("loja@x.com", Some("Loja \"X\"\r\n")), "Loja X <loja@x.com>");
