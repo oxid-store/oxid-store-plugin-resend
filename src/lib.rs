@@ -14,6 +14,8 @@ struct Input {
     to: String,
     subject: String,
     text: String,
+    /// The same message with the store's logo and color; older cores do not send it.
+    html: Option<String>,
     from_email: Option<String>,
     from_name: Option<String>,
     config: Config,
@@ -82,12 +84,15 @@ pub fn send_email(Json(input): Json<Input>) -> FnResult<Json<Output>> {
         return fail("Set the sender e-mail in this plugin's settings or in the store's e-mail settings.");
     };
 
-    let body = json!({
+    let mut body = json!({
         "from": sender(&from_email, from_name.as_deref()),
         "to": [input.to],
         "subject": input.subject,
         "text": input.text,
     });
+    if let Some(html) = input.html.as_deref().filter(|h| !h.trim().is_empty()) {
+        body["html"] = json!(html);
+    }
     let req = HttpRequest::new("https://api.resend.com/emails")
         .with_method("POST")
         .with_header("Authorization", format!("Bearer {key}"))

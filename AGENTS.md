@@ -10,3 +10,4 @@ password recovery) through Resend. It replaces SMTP while it is active.
 - A failed send reaches the Admin with a reason: wrong key, rejected message, rate limit or outage.
 - The Test tab of the plugin in the Admin sends a test message with the saved settings, even before
   the plugin is active, so a wrong key or an unverified sender shows up before it matters.
+- The message goes as text and as HTML (`html`, with the store's logo and color). A core that does not send `html` gets a text-only message.
